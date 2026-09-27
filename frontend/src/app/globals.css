@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+:root {
+  --background: #F3F1EC;
+  --foreground: #141414;
+  --surface: #EAE7E0;
+  --surface-alt: #E3DFD6;
+  --border: #D1CDC3;
+  --border-strong: #141414;
+  --muted: #6E6A63;
+}
+
+@theme {
+  --font-serif: var(--font-serif), "Playfair Display", Georgia, serif;
+  --font-mono: var(--font-mono), "Space Mono", monospace;
+  --font-sans: var(--font-sans), system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-alt: var(--surface-alt);
+  --color-border-subtle: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-muted-text: var(--muted);
+}
+
+body {
+  background-color: #F3F1EC;
+  color: #141414;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Restrained architectural lines */
+.border-subtle {
+  border-color: #D1CDC3;
+}
+
+/* Custom editorial selection */
+::selection {
+  background-color: #141414;
+  color: #F3F1EC;
+}
