@@ -139,11 +139,16 @@ def seed_database():
             admin = AdminUser(
                 email=admin_email,
                 hashed_password=hash_password(settings.INITIAL_ADMIN_PASSWORD),
-                full_name="Editorial Sentinel Admin",
+                full_name=settings.INITIAL_ADMIN_FULL_NAME,
                 is_active=True,
             )
             db.add(admin)
             print(f"  -> Created initial admin: {admin_email}")
+        else:
+            admin.hashed_password = hash_password(settings.INITIAL_ADMIN_PASSWORD)
+            admin.full_name = settings.INITIAL_ADMIN_FULL_NAME
+            admin.is_active = True
+            print(f"  -> Updated initial admin credentials: {admin_email}")
 
         # 2. Authors
         author_map = {}

@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     # Initial Admin Seed
     INITIAL_ADMIN_EMAIL: str = "admin@bbblogs.org"
     INITIAL_ADMIN_PASSWORD: str = "ChangeThisPassword123!"
+    INITIAL_ADMIN_FULL_NAME: str = "BB Blogs Admin"
 
     # CORS origins
     CORS_ORIGINS_RAW: Optional[str] = None

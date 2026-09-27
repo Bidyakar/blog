@@ -296,3 +296,123 @@ def test_admin_post_lifecycle(client):
     # 6. Verify post is deleted
     get_deleted = client.get("/api/v1/posts/audit-lifecycle-test-post")
     assert get_deleted.status_code == 404
+
+
+# ==============================================================================
+# Authentication: Additional Coverage
+# ==============================================================================
+
+def test_wrong_password_correct_email(client):
+    """Correct admin email with wrong password returns 401."""
+    response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": settings.INITIAL_ADMIN_EMAIL,
+            "password": "DefinitelyNotTheRealPassword!",
+        },
+    )
+    assert response.status_code == 401
+
+
+def test_me_unauthenticated_no_header(client):
+    """/auth/me without any Authorization header or cookie returns 401."""
+    response = client.get("/api/v1/auth/me")
+    assert response.status_code == 401
+
+
+def test_logout_clears_cookie(client):
+    """After logout, the access_token cookie is cleared and /me is rejected."""
+    # Login (TestClient tracks cookies automatically)
+    login_resp = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": settings.INITIAL_ADMIN_EMAIL,
+            "password": settings.INITIAL_ADMIN_PASSWORD,
+        },
+    )
+    assert login_resp.status_code == 200
+    assert "access_token" in login_resp.cookies
+
+    # /me should work via cookie
+    me_resp = client.get("/api/v1/auth/me")
+    assert me_resp.status_code == 200
+
+    # Logout
+    logout_resp = client.post("/api/v1/auth/logout")
+    assert logout_resp.status_code == 204
+
+    # /me after logout should fail (cookie cleared)
+    me_after = client.get("/api/v1/auth/me")
+    assert me_after.status_code == 401
+
+
+def test_create_post_invalid_author_or_category(client):
+    """Post creation with non-existent author or category returns 400 instead of 500."""
+    login_resp = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": settings.INITIAL_ADMIN_EMAIL,
+            "password": settings.INITIAL_ADMIN_PASSWORD,
+        },
+    )
+    token = login_resp.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Non-existent author
+    bad_author_resp = client.post(
+        "/api/v1/posts",
+        json={
+            "title": "Bad Author Post",
+            "slug": "bad-author-post",
+            "excerpt": "Excerpt",
+            "content": ["Content"],
+            "cover_image": "/img.jpg",
+            "category_id": 1,
+            "author_id": "00000000-0000-0000-0000-000000000099",
+        },
+        headers=headers,
+    )
+    assert bad_author_resp.status_code == 400
+    assert "Author" in bad_author_resp.json()["detail"]
+
+    # Valid author, non-existent category
+    authors_resp = client.get("/api/v1/authors")
+    author_id = authors_resp.json()[0]["id"]
+    bad_cat_resp = client.post(
+        "/api/v1/posts",
+        json={
+            "title": "Bad Category Post",
+            "slug": "bad-category-post",
+            "excerpt": "Excerpt",
+            "content": ["Content"],
+            "cover_image": "/img.jpg",
+            "category_id": 999999,
+            "author_id": author_id,
+        },
+        headers=headers,
+    )
+    assert bad_cat_resp.status_code == 400
+    assert "Category" in bad_cat_resp.json()["detail"]
+
+
+def test_oauth2_token_login(client):
+    """Test OAuth2 form login used by Swagger UI Authorize modal."""
+    resp = client.post(
+        "/api/v1/auth/token",
+        data={
+            "username": settings.INITIAL_ADMIN_EMAIL,
+            "password": settings.INITIAL_ADMIN_PASSWORD,
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "access_token" in data
+    assert data["token_type"] == "bearer"
+
+    # Verify token works on /auth/me
+    token = data["access_token"]
+    me_resp = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me_resp.status_code == 200
+    assert me_resp.json()["email"] == settings.INITIAL_ADMIN_EMAIL.lower()
+
+

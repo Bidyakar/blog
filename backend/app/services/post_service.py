@@ -3,6 +3,7 @@ import uuid
 import math
 from typing import List, Optional, Tuple
 from datetime import datetime, timezone
+from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_
 
@@ -72,7 +73,7 @@ def serialize_post_detail(post: Post) -> PostDetail:
             name=post.author.name if post.author else "Sentinel",
             role=post.author.role if post.author else "Editorial",
             bio=post.author.bio if post.author else "",
-            avatar=post.author.avatar_url,
+            avatar=post.author.avatar_url if post.author else None,
         ),
         date=format_editorial_date(post.published_at or post.created_at),
         readTime=post.read_time or calculate_read_time(post.content),
@@ -164,6 +165,22 @@ def get_related_posts(db: Session, slug: str, limit: int = 2) -> List[PostListIt
 
 def create_post(db: Session, post_in: PostCreate) -> Post:
     """Create a new post in the database."""
+    # Validate author exists
+    author = db.query(Author).filter(Author.id == post_in.author_id).first()
+    if not author:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Author with id '{post_in.author_id}' not found. Please provide an existing author ID.",
+        )
+
+    # Validate category exists
+    category = db.query(Category).filter(Category.id == post_in.category_id).first()
+    if not category:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Category with id '{post_in.category_id}' not found. Please provide an existing category ID.",
+        )
+
     slug = post_in.slug or generate_slug(post_in.title)
     
     # Ensure unique slug
@@ -183,8 +200,8 @@ def create_post(db: Session, post_in: PostCreate) -> Post:
         excerpt=post_in.excerpt,
         content=content_str,
         cover_image=post_in.cover_image,
-        category_id=post_in.category_id,
-        author_id=post_in.author_id,
+        category_id=category.id,
+        author_id=author.id,
         read_time=read_time,
         featured=post_in.featured,
         status=post_in.status,
@@ -194,6 +211,8 @@ def create_post(db: Session, post_in: PostCreate) -> Post:
     # Attach tags
     for tag_name in post_in.tags:
         clean_name = tag_name.strip()
+        if not clean_name:
+            continue
         tag = db.query(Tag).filter(Tag.name.ilike(clean_name)).first()
         if not tag:
             tag = Tag(name=clean_name, slug=generate_slug(clean_name))
@@ -203,8 +222,14 @@ def create_post(db: Session, post_in: PostCreate) -> Post:
 
     db.add(post)
     db.commit()
-    db.refresh(post)
-    return post
+
+    reloaded_post = (
+        db.query(Post)
+        .options(joinedload(Post.category), joinedload(Post.author), joinedload(Post.tags))
+        .filter(Post.id == post.id)
+        .first()
+    )
+    return reloaded_post or post
 
 
 def update_post(db: Session, post_id: uuid.UUID, post_in: PostUpdate) -> Optional[Post]:
@@ -215,11 +240,29 @@ def update_post(db: Session, post_id: uuid.UUID, post_in: PostUpdate) -> Optiona
 
     update_data = post_in.model_dump(exclude_unset=True)
 
+    if "author_id" in update_data and update_data["author_id"] is not None:
+        author = db.query(Author).filter(Author.id == update_data["author_id"]).first()
+        if not author:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Author with id '{update_data['author_id']}' not found. Please provide an existing author ID.",
+            )
+
+    if "category_id" in update_data and update_data["category_id"] is not None:
+        category = db.query(Category).filter(Category.id == update_data["category_id"]).first()
+        if not category:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Category with id '{update_data['category_id']}' not found. Please provide an existing category ID.",
+            )
+
     if "tags" in update_data and update_data["tags"] is not None:
         tag_names = update_data.pop("tags")
         post.tags.clear()
         for tag_name in tag_names:
             clean_name = tag_name.strip()
+            if not clean_name:
+                continue
             tag = db.query(Tag).filter(Tag.name.ilike(clean_name)).first()
             if not tag:
                 tag = Tag(name=clean_name, slug=generate_slug(clean_name))
@@ -239,8 +282,14 @@ def update_post(db: Session, post_id: uuid.UUID, post_in: PostUpdate) -> Optiona
         setattr(post, field, val)
 
     db.commit()
-    db.refresh(post)
-    return post
+
+    reloaded_post = (
+        db.query(Post)
+        .options(joinedload(Post.category), joinedload(Post.author), joinedload(Post.tags))
+        .filter(Post.id == post.id)
+        .first()
+    )
+    return reloaded_post or post
 
 
 def delete_post(db: Session, post_id: uuid.UUID) -> bool:
