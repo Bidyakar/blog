@@ -14,6 +14,15 @@ class AuthorCreate(AuthorBase):
     pass
 
 
+class AuthorUpdate(BaseModel):
+    name: Optional[str] = Field(None, max_length=120)
+    role: Optional[str] = Field(None, max_length=120)
+    bio: Optional[str] = None
+    avatar: Optional[str] = Field(None, alias="avatar_url")
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
 class AuthorResponse(BaseModel):
     name: str
     role: str
@@ -25,3 +34,4 @@ class AuthorResponse(BaseModel):
 
 class AuthorDetailResponse(AuthorResponse):
     id: uuid.UUID
+    postCount: Optional[int] = 0

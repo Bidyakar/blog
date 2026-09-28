@@ -18,6 +18,17 @@ export async function getContactMessages(
   token?: string
 ): Promise<ContactMessageItem[]> {
   return apiRequest<ContactMessageItem[]>("/api/v1/contact", {
+    cache: "no-store",
+    token,
+  });
+}
+
+export async function deleteContactMessage(
+  id: string,
+  token?: string
+): Promise<void> {
+  return apiRequest<void>(`/api/v1/contact/${id}`, {
+    method: "DELETE",
     token,
   });
 }

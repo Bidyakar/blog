@@ -1,5 +1,6 @@
+import uuid
 from typing import List
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
@@ -36,3 +37,22 @@ def list_contact_inquiries(
     """Retrieve all received contact inquiries (Admin only)."""
     messages = db.query(ContactMessage).order_by(ContactMessage.created_at.desc()).all()
     return messages
+
+
+@router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_contact_inquiry(
+    id: uuid.UUID,
+    db: Session = Depends(get_db),
+    _: AdminUser = Depends(get_current_admin),
+):
+    """Delete a contact message by ID (Admin only)."""
+    from fastapi import HTTPException
+    msg = db.query(ContactMessage).filter(ContactMessage.id == id).first()
+    if not msg:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Message not found",
+        )
+    db.delete(msg)
+    db.commit()
+    return None

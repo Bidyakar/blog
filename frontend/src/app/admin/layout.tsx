@@ -58,6 +58,7 @@ export default function AdminLayout({
     { label: "Dispatches", href: "/admin/posts" },
     { label: "Categories", href: "/admin/categories" },
     { label: "Tags", href: "/admin/tags" },
+    { label: "Authors", href: "/admin/authors" },
     { label: "Subscribers", href: "/admin/newsletter" },
     { label: "Correspondence", href: "/admin/contact" },
   ];

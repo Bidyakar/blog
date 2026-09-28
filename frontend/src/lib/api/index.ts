@@ -6,4 +6,4 @@ export * from "./newsletter";
 export * from "./contact";
 export * from "./auth";
 export * from "./authors";
-
+export * from "./admin";

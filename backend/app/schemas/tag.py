@@ -1,3 +1,4 @@
+from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -8,6 +9,11 @@ class TagBase(BaseModel):
 
 class TagCreate(TagBase):
     pass
+
+
+class TagUpdate(BaseModel):
+    name: Optional[str] = Field(None, max_length=60)
+    slug: Optional[str] = Field(None, max_length=80)
 
 
 class TagResponse(TagBase):

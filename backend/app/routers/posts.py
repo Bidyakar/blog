@@ -5,7 +5,14 @@ from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.models.admin_user import AdminUser
-from app.schemas.post import PostListResponse, PostListItem, PostDetail, PostCreate, PostUpdate
+from app.schemas.post import (
+    PostListResponse,
+    PostListItem,
+    PostDetail,
+    PostAdminDetail,
+    PostCreate,
+    PostUpdate,
+)
 from app.services import post_service
 from app.routers.auth import get_current_admin
 
@@ -31,6 +38,44 @@ def list_posts(
         offset=offset,
     )
     return PostListResponse(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/admin", response_model=PostListResponse)
+def list_admin_posts(
+    category: Optional[str] = Query(None, description="Category filter"),
+    search: Optional[str] = Query(None, description="Text search filter"),
+    status: Optional[str] = Query(None, description="Status filter: all, published, draft"),
+    limit: int = Query(100, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    _: AdminUser = Depends(get_current_admin),
+):
+    """Retrieve all posts for admin portal (published and draft)."""
+    items, total = post_service.get_admin_posts(
+        db=db,
+        category=category,
+        search=search,
+        status=status,
+        limit=limit,
+        offset=offset,
+    )
+    return PostListResponse(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/admin/{id}", response_model=PostAdminDetail)
+def get_admin_post(
+    id: uuid.UUID,
+    db: Session = Depends(get_db),
+    _: AdminUser = Depends(get_current_admin),
+):
+    """Retrieve complete post by ID for admin editing."""
+    post = post_service.get_post_by_id(db, id)
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found",
+        )
+    return post
 
 
 @router.get("/{slug}", response_model=PostDetail)
@@ -105,3 +150,19 @@ def remove_post(
             detail="Post not found",
         )
     return None
+
+
+@router.patch("/{id}/status", response_model=PostDetail)
+def toggle_status(
+    id: uuid.UUID,
+    db: Session = Depends(get_db),
+    _: AdminUser = Depends(get_current_admin),
+):
+    """Toggle post between published and draft (Admin only)."""
+    post = post_service.toggle_post_status(db, id)
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found",
+        )
+    return post_service.serialize_post_detail(post)

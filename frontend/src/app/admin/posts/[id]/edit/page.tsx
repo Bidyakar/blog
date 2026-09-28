@@ -7,7 +7,7 @@ import { AsteriskIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MarkdownRenderer } from "@/components/ui/markdown-renderer";
-import { getCategories, getAuthors, getPosts, getPostBySlug, updatePost } from "@/lib/api";
+import { getCategories, getAuthors, getAdminPostById, updatePost } from "@/lib/api";
 import { CategoryItem, AuthorItem } from "@/types/api";
 
 export default function EditPostPage() {
@@ -40,47 +40,28 @@ export default function EditPostPage() {
   useEffect(() => {
     async function loadPostData() {
       try {
-        const [catsRes, authorsRes, postsRes] = await Promise.all([
+        const [catsRes, authorsRes, detail] = await Promise.all([
           getCategories(),
           getAuthors(),
-          getPosts({ limit: 100 }),
+          getAdminPostById(postId),
         ]);
 
         setCategories(catsRes);
         setAuthors(authorsRes);
-
-        // Find matching post by id or slug
-        const targetSummary = postsRes.items.find((p) => p.id === postId || p.slug === postId);
-        if (!targetSummary) {
-          throw new Error("Dispatch not found in registry.");
-        }
-
-        const detail = await getPostBySlug(targetSummary.slug);
-
-        const matchedCategory = catsRes.find(
-          (c) => c.name.toUpperCase() === detail.category.toUpperCase()
-        );
-        const matchedAuthor = authorsRes.find(
-          (a) => a.name.toLowerCase() === detail.author.name.toLowerCase()
-        );
-
-        const contentString = Array.isArray(detail.content)
-          ? detail.content.join("\n\n")
-          : String(detail.content || "");
 
         setFormData({
           title: detail.title,
           slug: detail.slug,
           subtitle: detail.subtitle || "",
           excerpt: detail.excerpt,
-          content: contentString,
+          content: detail.content || "",
           cover_image: detail.coverImage,
-          category_id: matchedCategory ? matchedCategory.id : (catsRes[0]?.id || 0),
-          author_id: matchedAuthor?.id || (authorsRes[0]?.id || ""),
+          category_id: detail.categoryId || (catsRes[0]?.id || 0),
+          author_id: detail.authorId || (authorsRes[0]?.id || ""),
           read_time: detail.readTime,
           tags: (detail.tags || []).join(", "),
           featured: detail.featured,
-          status: "published",
+          status: detail.status || "published",
         });
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Failed to load dispatch";
@@ -98,6 +79,15 @@ export default function EditPostPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title || !formData.excerpt || !formData.content || isSubmitting) return;
+
+    if (!formData.author_id) {
+      setErrorMessage("Please select an author.");
+      return;
+    }
+    if (!formData.category_id) {
+      setErrorMessage("Please select a category.");
+      return;
+    }
 
     setIsSubmitting(true);
     setErrorMessage(null);
@@ -147,12 +137,12 @@ export default function EditPostPage() {
         <div>
           <div className="flex items-center gap-2 mb-2">
             <AsteriskIcon className="text-[#141414]" size={14} />
-            <span className="font-mono text-xs uppercase tracking-[0.25em] text-[#141414] font-medium">
-              DISPATCH REVISION
+            <span className="text-xs font-semibold tracking-wider text-[#141414] uppercase">
+              EDITORIAL WORKSPACE
             </span>
           </div>
           <h1 className="font-serif text-3xl font-normal text-[#141414] uppercase tracking-tight">
-            Revise Dispatch
+            Modify Dispatch
           </h1>
         </div>
 
@@ -160,18 +150,18 @@ export default function EditPostPage() {
           href="/admin/posts"
           className="font-mono text-xs text-[#57534D] hover:text-[#141414] underline underline-offset-4"
         >
-          ← Cancel
+          ← Return to Dispatches
         </Link>
       </div>
 
       {errorMessage && (
-        <div className="p-4 border border-[#A62626] bg-[#FDF2F2] font-mono text-xs text-[#A62626]">
+        <div className="p-4 border border-[#A62626] bg-[#FDF2F2] font-mono text-xs text-[#A62626] rounded-lg">
           {errorMessage}
         </div>
       )}
 
       {/* Form */}
-      <form onSubmit={handleSubmit} className="space-y-6 border border-[#D1CDC3] bg-[#EAE7E0] p-8 sm:p-10">
+      <form onSubmit={handleSubmit} className="space-y-6 border border-[#D1CDC3] bg-[#EAE7E0] p-8 sm:p-10 rounded-lg">
         {/* Title */}
         <div>
           <label className="block font-mono text-xs uppercase tracking-wider text-[#141414] mb-2 font-medium">
@@ -243,6 +233,7 @@ export default function EditPostPage() {
               className="w-full bg-[#F3F1EC] border border-[#D1CDC3] p-3 text-xs font-mono uppercase text-[#141414] focus:outline-none focus:border-[#141414]"
               required
             >
+              <option value="">Select Author...</option>
               {authors.map((auth) => (
                 <option key={auth.id} value={auth.id}>
                   {auth.name} ({auth.role})
@@ -272,6 +263,7 @@ export default function EditPostPage() {
               Estimated Reading Time
             </label>
             <Input
+              placeholder="e.g. 5 MIN READ"
               value={formData.read_time}
               onChange={(e) => setFormData({ ...formData, read_time: e.target.value })}
               disabled={isSubmitting}
@@ -294,7 +286,7 @@ export default function EditPostPage() {
           />
         </div>
 
-        {/* Content Tabs */}
+        {/* Markdown Content Tabs */}
         <div>
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#D1CDC3]">
             <label className="font-mono text-xs uppercase tracking-wider text-[#141414] font-medium">
@@ -329,14 +321,14 @@ export default function EditPostPage() {
           {activeTab === "edit" ? (
             <textarea
               required
-              rows={12}
+              rows={14}
               value={formData.content}
               onChange={(e) => setFormData({ ...formData, content: e.target.value })}
               className="w-full bg-[#F3F1EC] border border-[#D1CDC3] p-4 font-mono text-xs leading-relaxed text-[#141414] placeholder-[#8C877D] focus:outline-none focus:border-[#141414]"
             />
           ) : (
             <div className="border border-[#D1CDC3] bg-[#F3F1EC] p-6 min-h-[300px]">
-              <MarkdownRenderer content={formData.content || "*No content entered.*"} />
+              <MarkdownRenderer content={formData.content || "*No content entered yet.*"} />
             </div>
           )}
         </div>
@@ -380,15 +372,26 @@ export default function EditPostPage() {
           </div>
         </div>
 
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          className="w-full cursor-pointer"
-          disabled={isSubmitting}
-        >
-          {isSubmitting ? "Committing Updates..." : "Save Dispatch Revisions"}
-        </Button>
+        <div className="flex gap-4">
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            className="flex-1 cursor-pointer"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? "Preserving Changes..." : "Save Dispatch Changes"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => router.push("/admin/posts")}
+            disabled={isSubmitting}
+          >
+            Cancel
+          </Button>
+        </div>
       </form>
     </div>
   );

@@ -21,6 +21,7 @@ class PostListItem(BaseModel):
     date: str
     readTime: str
     featured: bool = False
+    status: str = "published"
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -39,6 +40,28 @@ class PostDetail(BaseModel):
     readTime: str
     tags: List[str]
     featured: bool = False
+    status: str = "published"
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PostAdminDetail(BaseModel):
+    id: str
+    slug: str
+    title: str
+    subtitle: Optional[str] = None
+    excerpt: str
+    content: str
+    coverImage: str
+    category: str
+    categoryId: int
+    author: AuthorResponse
+    authorId: str
+    date: str
+    readTime: str
+    tags: List[str]
+    featured: bool = False
+    status: str = "published"
 
     model_config = ConfigDict(from_attributes=True)
 

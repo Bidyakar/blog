@@ -10,6 +10,7 @@ from app.routers import (
     newsletter,
     contact,
     authors,
+    admin,
 )
 
 app = FastAPI(
@@ -41,6 +42,7 @@ app.include_router(tags.router, prefix=settings.API_V1_STR)
 app.include_router(newsletter.router, prefix=settings.API_V1_STR)
 app.include_router(contact.router, prefix=settings.API_V1_STR)
 app.include_router(authors.router, prefix=settings.API_V1_STR)
+app.include_router(admin.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/health", tags=["Health"])

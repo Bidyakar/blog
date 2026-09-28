@@ -11,7 +11,14 @@ from app.models.post import Post
 from app.models.category import Category
 from app.models.tag import Tag
 from app.models.author import Author
-from app.schemas.post import PostListItem, PostDetail, PostCreate, PostUpdate, PostAuthorBasic
+from app.schemas.post import (
+    PostListItem,
+    PostDetail,
+    PostAdminDetail,
+    PostCreate,
+    PostUpdate,
+    PostAuthorBasic,
+)
 from app.schemas.author import AuthorResponse
 
 
@@ -50,6 +57,7 @@ def serialize_post_list_item(post: Post) -> PostListItem:
         date=format_editorial_date(post.published_at or post.created_at),
         readTime=post.read_time or calculate_read_time(post.content),
         featured=post.featured,
+        status=post.status or "published",
     )
 
 
@@ -79,6 +87,34 @@ def serialize_post_detail(post: Post) -> PostDetail:
         readTime=post.read_time or calculate_read_time(post.content),
         tags=[tag.name for tag in post.tags],
         featured=post.featured,
+        status=post.status or "published",
+    )
+
+
+def serialize_post_admin_detail(post: Post) -> PostAdminDetail:
+    """Convert SQLAlchemy Post model to PostAdminDetail schema for admin editing."""
+    return PostAdminDetail(
+        id=str(post.id),
+        slug=post.slug,
+        title=post.title,
+        subtitle=post.subtitle,
+        excerpt=post.excerpt,
+        content=post.content,
+        coverImage=post.cover_image,
+        category=post.category.name if post.category else "GENERAL",
+        categoryId=post.category_id or 0,
+        author=AuthorResponse(
+            name=post.author.name if post.author else "Sentinel",
+            role=post.author.role if post.author else "Editorial",
+            bio=post.author.bio if post.author else "",
+            avatar=post.author.avatar_url if post.author else None,
+        ),
+        authorId=str(post.author_id) if post.author_id else "",
+        date=format_editorial_date(post.published_at or post.created_at),
+        readTime=post.read_time or calculate_read_time(post.content),
+        tags=[tag.name for tag in post.tags],
+        featured=post.featured,
+        status=post.status or "published",
     )
 
 
@@ -121,6 +157,53 @@ def get_published_posts(
     total = query.count()
     posts = (
         query.order_by(Post.published_at.desc(), Post.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    items = [serialize_post_list_item(p) for p in posts]
+    return items, total
+
+
+def get_admin_posts(
+    db: Session,
+    category: Optional[str] = None,
+    search: Optional[str] = None,
+    status: Optional[str] = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> Tuple[List[PostListItem], int]:
+    """Retrieve all posts for admin portal with optional filtering, search, and pagination."""
+    query = (
+        db.query(Post)
+        .options(joinedload(Post.category), joinedload(Post.author), joinedload(Post.tags))
+    )
+
+    if status and status.lower() != "all":
+        query = query.filter(Post.status == status.lower())
+
+    if category and category.upper() != "ALL":
+        query = query.join(Post.category).filter(
+            or_(
+                Category.name.ilike(category),
+                Category.slug.ilike(category),
+            )
+        )
+
+    if search:
+        search_pattern = f"%{search}%"
+        query = query.outerjoin(Post.tags).filter(
+            or_(
+                Post.title.ilike(search_pattern),
+                Post.excerpt.ilike(search_pattern),
+                Tag.name.ilike(search_pattern),
+            )
+        ).distinct()
+
+    total = query.count()
+    posts = (
+        query.order_by(Post.created_at.desc())
         .offset(offset)
         .limit(limit)
         .all()
@@ -300,3 +383,39 @@ def delete_post(db: Session, post_id: uuid.UUID) -> bool:
     db.delete(post)
     db.commit()
     return True
+
+
+def get_post_by_id(db: Session, post_id: uuid.UUID) -> Optional[PostAdminDetail]:
+    """Retrieve complete post details by ID for admin editing."""
+    post = (
+        db.query(Post)
+        .options(joinedload(Post.category), joinedload(Post.author), joinedload(Post.tags))
+        .filter(Post.id == post_id)
+        .first()
+    )
+    if not post:
+        return None
+    return serialize_post_admin_detail(post)
+
+
+def toggle_post_status(db: Session, post_id: uuid.UUID) -> Optional[Post]:
+    """Toggle post status between draft and published."""
+    post = db.query(Post).filter(Post.id == post_id).first()
+    if not post:
+        return None
+
+    if post.status == "published":
+        post.status = "draft"
+    else:
+        post.status = "published"
+        if not post.published_at:
+            post.published_at = datetime.now(timezone.utc)
+
+    db.commit()
+    reloaded_post = (
+        db.query(Post)
+        .options(joinedload(Post.category), joinedload(Post.author), joinedload(Post.tags))
+        .filter(Post.id == post.id)
+        .first()
+    )
+    return reloaded_post or post

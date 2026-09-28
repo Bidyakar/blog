@@ -8,6 +8,21 @@ export interface AuthorItem {
   role: string;
   bio: string;
   avatar?: string;
+  postCount?: number;
+}
+
+export interface AuthorCreatePayload {
+  name: string;
+  role: string;
+  bio: string;
+  avatar_url?: string;
+}
+
+export interface AuthorUpdatePayload {
+  name?: string;
+  role?: string;
+  bio?: string;
+  avatar_url?: string;
 }
 
 export interface PostListItem {
@@ -21,6 +36,7 @@ export interface PostListItem {
   date: string;
   readTime: string;
   featured: boolean;
+  status?: string;
 }
 
 export interface PostDetail {
@@ -37,6 +53,26 @@ export interface PostDetail {
   readTime: string;
   tags: string[];
   featured: boolean;
+  status?: string;
+}
+
+export interface PostAdminDetail {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle?: string | null;
+  excerpt: string;
+  content: string;
+  coverImage: string;
+  category: string;
+  categoryId: number;
+  author: AuthorItem;
+  authorId: string;
+  date: string;
+  readTime: string;
+  tags: string[];
+  featured: boolean;
+  status: string;
 }
 
 export interface PostListResponse {
@@ -55,10 +91,30 @@ export interface CategoryItem {
   postCount?: number;
 }
 
+export interface CategoryCreatePayload {
+  name: string;
+  slug: string;
+}
+
+export interface CategoryUpdatePayload {
+  name?: string;
+  slug?: string;
+}
+
 export interface TagItem {
   id: number;
   name: string;
   slug: string;
+}
+
+export interface TagCreatePayload {
+  name: string;
+  slug: string;
+}
+
+export interface TagUpdatePayload {
+  name?: string;
+  slug?: string;
 }
 
 export interface NewsletterSubscribeResponse {
@@ -99,6 +155,17 @@ export interface AdminUser {
   email: string;
   full_name: string;
   is_active: boolean;
+}
+
+export interface AdminStats {
+  posts_total: number;
+  posts_published: number;
+  posts_draft: number;
+  categories_count: number;
+  tags_count: number;
+  authors_count: number;
+  subscribers_count: number;
+  messages_count: number;
 }
 
 export interface TokenResponse {

@@ -11,6 +11,11 @@ class CategoryCreate(CategoryBase):
     pass
 
 
+class CategoryUpdate(BaseModel):
+    name: Optional[str] = Field(None, max_length=80)
+    slug: Optional[str] = Field(None, max_length=100)
+
+
 class CategoryResponse(CategoryBase):
     id: int
     postCount: Optional[int] = 0

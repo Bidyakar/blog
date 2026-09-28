@@ -33,45 +33,57 @@ Activate the virtual environment:
 pip install -r requirements.txt
 ```
 
-## 4. Configuration
+## 4. PostgreSQL Database Migration (From SQLite to PostgreSQL)
 
-Copy `.env.example` to `.env` and adjust your PostgreSQL credentials if different:
+If you currently have your blog running with the SQLite database (`bbblogs.db`), you can migrate all data directly to PostgreSQL with 1 command.
 
+### Option A: Local Docker PostgreSQL
+Start PostgreSQL with Docker Compose from the project root:
 ```bash
-cp .env.example .env
+docker compose up -d
 ```
 
-Default connection string:
-```text
-postgresql+psycopg2://postgres:postgres_password@localhost:5432/bbblogs_db
-```
-
-Ensure the PostgreSQL database exists:
+### Option B: Local / Cloud PostgreSQL Service
+Ensure your PostgreSQL database exists:
 ```sql
 CREATE DATABASE bbblogs_db;
 ```
 
-## 5. Database Migrations & Seeding
-
-Run Alembic migrations:
-
+### Run Migration Script
+From the `backend` directory:
 ```bash
-# Generate initial migration if not already created:
-alembic revision --autogenerate -m "initial_schema"
-
-# Apply migrations:
-alembic upgrade head
+python migrate_sqlite_to_postgres.py
 ```
 
-Populate initial mock articles, categories, tags, authors, and admin user:
+Or specify custom paths and connection strings:
+```bash
+python migrate_sqlite_to_postgres.py --sqlite-path ./bbblogs.db --pg-url postgresql+psycopg2://postgres:YOUR_PASSWORD@localhost:5432/bbblogs_db
+```
+
+The migration script:
+1. Automatically verifies tables & creates schemas on PostgreSQL
+2. Migrates admin users, authors, categories, tags, posts, post-tag links, newsletter subscribers, and reader messages
+3. Resets PostgreSQL auto-increment sequences for tables with integer primary keys (`categories`, `tags`)
+4. Verifies row counts match
+
+After migration, update your `backend/.env` file:
+```env
+# Switch from SQLite to PostgreSQL:
+# DATABASE_URL="sqlite:///./bbblogs.db"
+DATABASE_URL="postgresql+psycopg2://postgres:YOUR_PASSWORD@localhost:5432/bbblogs_db"
+```
+
+## 5. Seeding Fresh Database (Alternative)
+
+To seed a fresh database with default editorial content and admin credentials:
 
 ```bash
 python seed.py
 ```
 
 Initial Admin credentials (configured in `.env`):
-- **Email**: `admin@bbblogs.org`
-- **Password**: `ChangeThisPassword123!`
+- **Email**: `admin@bbblogs.com`
+- **Password**: `Bbishere#45`
 
 ## 6. Run Development Server
 
@@ -83,3 +95,9 @@ uvicorn app.main:app --reload --port 8000
 - Swagger Interactive Documentation: `http://127.0.0.1:8000/docs`
 - ReDoc: `http://127.0.0.1:8000/redoc`
 - Health check: `http://127.0.0.1:8000/health`
+
+## 7. Run Test Suite
+
+```bash
+pytest tests/test_api.py -v
+```

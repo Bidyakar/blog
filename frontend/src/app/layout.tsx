@@ -38,9 +38,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${serifFont.variable} ${monoFont.variable} ${sansFont.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#F3F1EC] text-[#141414]">
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col bg-[#F3F1EC] text-[#141414]"
+      >
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
